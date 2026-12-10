@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bid log demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f1f2f0; --panel:#ffffff; --ink:#1c2226; --muted:#5d686f; --line:#d5d9d6;
+  --accent:#1f5fa8; --accent-ink:#ffffff; --good:#2c7a4b; --warn:#a86400; --bad:#b3372c; --chip:#e6e9e6;
+  --display:"Barlow Condensed","Arial Narrow",Arial,sans-serif; --body:"Barlow","Segoe UI",Arial,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;
+  --bg:#14181b; --panel:#1d2327; --ink:#e9edee; --muted:#9aa6ad; --line:#333c42;
+  --accent:#6aa8ee; --accent-ink:#0d1620; --good:#62c389; --warn:#e3a84a; --bad:#ef8176; --chip:#2a3238;}}
+:root[data-theme="dark"]{color-scheme:dark;
+  --bg:#14181b; --panel:#1d2327; --ink:#e9edee; --muted:#9aa6ad; --line:#333c42;
+  --accent:#6aa8ee; --accent-ink:#0d1620; --good:#62c389; --warn:#e3a84a; --bad:#ef8176; --chip:#2a3238;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.45 var(--body)}
+main{max-width:980px;margin:0 auto;padding:20px 16px 64px;display:flex;flex-direction:column;gap:20px}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<style>
+.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px}
+h1{font:700 40px/1 var(--display);letter-spacing:.01em;margin:0;text-transform:uppercase}
+.sub{color:var(--muted);margin:4px 0 0}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:10px 16px;font-weight:600;cursor:pointer;min-height:44px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-size:18px;padding:12px 22px}
+.btn.danger{color:var(--bad)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+#status{background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--warn);border-radius:8px;padding:12px 14px}
+#status:empty{display:none}
+</style>
+<header class="top">
+  <div>
+    <h1>Bid log</h1>
+    <p class="sub">Every job we are asked to bid, from the first call to won or lost.</p>
+  </div>
+  <button class="btn primary" id="newBtn" type="button" disabled>+ Log a project</button>
+</header>
+<div class="demo" style="background:var(--chip);border:1px solid var(--line);border-radius:8px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between">
+  <span><strong>Demo.</strong> These are made-up jobs. Anything you enter is saved only in this browser.</span>
+  <button class="btn" type="button" id="resetBtn">Reset the demo</button>
+</div>
+<div id="status" role="status">Loading saved projects…</div>
+
+<style>
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.tile{background:var(--panel);border:1px solid var(--line);border-top:5px solid var(--line);border-radius:8px;padding:12px 14px;min-width:0}
+.tile.c-muted{border-top-color:var(--muted)} .tile.c-warn{border-top-color:var(--warn)}
+.tile.c-accent{border-top-color:var(--accent)} .tile.c-bad{border-top-color:var(--bad)} .tile.c-good{border-top-color:var(--good)}
+.tabs{display:flex;gap:4px;border-bottom:2px solid var(--line);overflow-x:auto}
+.tabs button{font:700 20px/1 var(--display);text-transform:uppercase;letter-spacing:.03em;background:none;border:0;border-bottom:4px solid transparent;margin-bottom:-2px;padding:12px 12px;color:var(--muted);cursor:pointer;min-height:48px;white-space:nowrap}
+.tabs button[aria-current="page"]{color:var(--ink);border-bottom-color:var(--accent)}
+[hidden]{display:none!important}
+#v-home{display:flex;flex-direction:column;gap:26px}
+.hgroup{display:flex;flex-direction:column;gap:8px}
+.hhead{display:flex;justify-content:space-between;align-items:baseline;gap:12px;background:none;border:0;border-bottom:2px solid var(--line);padding:6px 0;cursor:pointer;text-align:left;min-height:44px}
+.go{font-weight:600;color:var(--accent);white-space:nowrap}
+.ct{font:700 28px/1 var(--display);text-transform:uppercase;letter-spacing:.02em}
+.cd{color:var(--muted);font-size:15px}
+.tile .lab{font:600 15px/1.2 var(--display);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.tile .num{font:700 40px/1.05 var(--display);font-variant-numeric:tabular-nums}
+.tile .val{color:var(--muted);font-variant-numeric:tabular-nums}
+.tile .num.txt{font-size:24px;line-height:1.15;overflow-wrap:anywhere;padding:6px 0}
+</style>
+<nav class="tabs" id="tabs" aria-label="Sections"></nav>
+<section id="v-home"></section>
+<section class="tiles" id="tiles" aria-label="Summary"></section>
+
+<style>
+#formPanel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px}
+#formPanel h2{font:700 26px/1.1 var(--display);text-transform:uppercase;margin:0 0 12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid .wide{grid-column:1/-1}
+label{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:15px;min-width:0}
+input,select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:44px;width:100%;font-weight:400;font-size:17px}
+textarea{min-height:80px;resize:vertical}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;align-items:center}
+.err{color:var(--bad);font-weight:600}
+@media (max-width:560px){.grid{grid-template-columns:1fr}}
+</style>
+<section id="formPanel" hidden>
+  <h2 id="formTitle">Log a project</h2>
+  <form id="form" novalidate>
+    <div class="grid">
+      <label class="wide">Project name<input id="f-name" autocomplete="off" placeholder="Example: Ammon Medical Office slab and footings"></label>
+      <label>Who asked for the bid<input id="f-client" autocomplete="off" placeholder="General contractor or owner"></label>
+      <label>Job location<input id="f-location" autocomplete="off" placeholder="City or address"></label>
+      <label>Type of work<select id="f-type"><option>Self-performed</option><option>Subbed out</option><option>Mix of both</option></select></label>
+      <label>Stage<select id="f-stage"></select></label>
+      <label>Bid due date<input id="f-due" type="date"></label>
+      <label>Rough job size, in dollars<input id="f-value" type="number" min="0" step="1000" inputmode="numeric" placeholder="Leave blank if unknown"></label>
+      <label class="wide">Notes<textarea id="f-notes" placeholder="Anything that makes this job easier or harder"></textarea></label>
+    </div>
+    <div class="actions">
+      <button class="btn primary" id="saveBtn" type="submit">Save project</button>
+      <button class="btn" id="cancelBtn" type="button">Cancel</button>
+      <span class="err" id="formErr" role="alert"></span>
+    </div>
+  </form>
+</section>
+
+<style>
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chipbtn{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:8px 14px;cursor:pointer;font-weight:600;min-height:40px}
+.chipbtn[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#list{display:flex;flex-direction:column;gap:10px}
+.job{background:var(--panel);border:1px solid var(--line);border-left:6px solid var(--line);border-radius:8px}
+.job.s-Invited{border-left-color:var(--muted)} .job.s-Estimating{border-left-color:var(--warn)} .job.s-Submitted{border-left-color:var(--accent)}
+.job.s-Lost,.job.s-Passed{border-left-color:var(--bad)}
+.job.j-Scheduled{border-left-color:var(--muted)} .job.j-In-progress{border-left-color:var(--warn)} .job.j-Complete{border-left-color:var(--accent)} .job.j-Paid{border-left-color:var(--good)}
+.scroll{overflow-x:auto}
+.res{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.res td{padding:6px 6px;border-top:1px solid var(--line);vertical-align:middle}
+.res .rk{color:var(--muted);font-weight:600;width:3em} .res .amt{text-align:right;white-space:nowrap}
+.res tr.us td{font-weight:600;background:var(--chip)}
+.btn.x{min-height:34px;padding:2px 10px;font-size:18px;line-height:1}
+.row{display:grid;grid-template-columns:76px minmax(0,1fr) auto auto;gap:6px 14px;align-items:center;padding:12px 14px;width:100%;background:none;border:0;text-align:left;cursor:pointer}
+.no{white-space:nowrap;font:700 22px/1 var(--display);font-variant-numeric:tabular-nums;color:var(--muted)}
+.nm{font-weight:600;overflow-wrap:anywhere}
+.cl{color:var(--muted);font-size:15px;overflow-wrap:anywhere}
+.money{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.pill{display:inline-block;border-radius:999px;padding:3px 10px;font-size:14px;font-weight:600;background:var(--chip);white-space:nowrap}
+.pill.warn{background:var(--warn);color:var(--bg)} .pill.bad{background:var(--bad);color:var(--bg)} .pill.good{background:var(--good);color:var(--bg)}
+.meta{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.more{border-top:1px solid var(--line);padding:14px;display:flex;flex-direction:column;gap:14px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.facts dt{font:600 14px/1.2 var(--display);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.facts dd{margin:2px 0 0;overflow-wrap:anywhere}
+.folder{background:var(--bg);border:1px dashed var(--line);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.folder h3{font:700 18px/1.1 var(--display);text-transform:uppercase;letter-spacing:.04em;margin:0}
+.path{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:15px;overflow-wrap:anywhere}
+.small{color:var(--muted);font-size:15px}
+.inline{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.inline input{flex:1 1 220px}
+.inline select{width:auto}
+.view{display:flex;flex-direction:column;gap:14px}
+.view h2{font:700 28px/1.1 var(--display);text-transform:uppercase;margin:0}
+.view h3.sec{font:700 20px/1.1 var(--display);text-transform:uppercase;letter-spacing:.04em;margin:6px 0 0}
+.view p{margin:0;max-width:65ch}
+.crewlist{display:flex;flex-direction:column;gap:8px}
+.crewrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) auto;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.msg{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;overflow-wrap:anywhere}
+.mrow{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.mrow .mname{flex:1 1 180px;min-width:0} .mrow input{flex:1 1 150px;width:auto}
+.empty{background:var(--panel);border:1px dashed var(--line);border-radius:8px;padding:28px 16px;text-align:center;color:var(--muted)}
+@media (max-width:640px){.row{grid-template-columns:64px minmax(0,1fr)}.money,.meta{grid-column:2;justify-content:flex-start}}
+</style>
+<section>
+  <div class="bar" id="filters" role="group" aria-label="Show"></div>
+</section>
+<section id="list" aria-live="polite"></section>
+<section id="v-competitors" class="view" hidden></section>
+<section id="v-crew" class="view" hidden></section>
+<section id="v-model" class="view" hidden></section>
+
+</main>
+<script>
+/* DEMO ONLY: stands in for the shared database. Everything is saved in this browser (localStorage) and starts with made-up jobs. */
+(function(){
+  const KEY="bidlog-demo-v1",subs={};let data=null;
+  function day(n){const d=new Date();d.setDate(d.getDate()+n);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+  function seed(){const yy=String(new Date().getFullYear()).slice(2),t=Date.now(),D=864e5;
+    const P=(id,n,name,client,location,type,stage,due,value,extra)=>Object.assign({id,number:yy+"-00"+n,name,client,location,type,stage,due,value,notes:"Sample job for the demo.",folderUrl:"",ourBid:null,results:[],createdAt:t-n*D,updatedAt:t-n*D},extra||{});
+    const sched={};sched[day(1)]={id:day(1),assign:{c1:"p4",c2:"p4",c3:"p5"}};
+    return {projects:[
+      P("p1",1,"Sample: Medical office slab and footings","Example General Contractor","Idaho Falls, ID","Mix of both","Estimating",day(6),850000),
+      P("p2",2,"Sample: Retail pad site flatwork","Demo Development Group","Ammon, ID","Self-performed","Invited",day(12),420000),
+      P("p3",3,"Sample: School gym addition","Sample School District","Rigby, ID","Mix of both","Submitted",day(2),1650000,{ourBid:1620000}),
+      P("p4",4,"Sample: Warehouse foundation","Example Logistics","Idaho Falls, ID","Self-performed","Won",day(-20),1200000,{jobStatus:"In progress",ourBid:1150000,results:[{c:"Sample Concrete Co",a:1190000},{c:"Demo Contractors",a:1245000}]}),
+      P("p5",5,"Sample: Bank branch site work","Demo Bank","Rexburg, ID","Subbed out","Won",day(-35),610000,{jobStatus:"Scheduled",ourBid:598000,results:[{c:"Sample Concrete Co",a:604000},{c:"Example Builders",a:655000}]}),
+      P("p6",6,"Sample: Church parking expansion","Example Builders","Shelley, ID","Self-performed","Lost",day(-50),380000,{ourBid:395000,results:[{c:"Sample Concrete Co",a:372000},{c:"Demo Contractors",a:401000}]})],
+      crew:[{id:"c1",name:"Sample Sam",createdAt:1},{id:"c2",name:"Sample Alex",createdAt:2},{id:"c3",name:"Sample Jordan",createdAt:3}],
+      schedule:Object.values(sched),settings:[]};}
+  function load(){try{const raw=localStorage.getItem(KEY);if(raw){const d=JSON.parse(raw);if(d&&Array.isArray(d.projects))return d;}}catch(e){}return seed();}
+  function persist(){try{localStorage.setItem(KEY,JSON.stringify(data));}catch(e){}}
+  function emit(c){const rows=(data[c]||[]).map(d=>({id:d.id,data:()=>Object.assign({},d)}));(subs[c]||[]).forEach(f=>setTimeout(()=>f({docs:rows,metadata:{fromCache:false}}),0));}
+  data=load();
+  const db={
+    collection:c=>({onSnapshot:f=>{(subs[c]=subs[c]||[]).push(f);emit(c);}}),
+    doc:path=>{const [c,id]=path.split("/");data[c]=data[c]||[];return {
+      set:async x=>{const o=Object.assign({},x,{id}),i=data[c].findIndex(d=>d.id===id);if(i<0)data[c].push(o);else data[c][i]=o;persist();emit(c);},
+      update:async x=>{const d=data[c].find(d=>d.id===id);if(!d)throw new Error("missing");Object.assign(d,x);persist();emit(c);},
+      delete:async()=>{data[c]=data[c].filter(d=>d.id!==id);persist();emit(c);}};}};
+  window.claude={use:async n=>n==="db"?db:null};
+  window.resetDemo=function(){try{localStorage.removeItem(KEY);}catch(e){}location.reload();};
+})();
+</script>
+<script>
+const STAGES=["Invited","Estimating","Submitted","Won","Lost","Passed"];
+const OPEN=["Invited","Estimating","Submitted"];
+const JOBS=["Scheduled","In progress","Complete","Paid"];
+const SUBFOLDERS=["01 Plans and specs","02 Takeoff","03 Sub quotes","04 Bid model","05 Submitted bid","06 Correspondence"];
+const FILTERS={bids:[["open","Open bids"],["closed","Lost or passed"],["allbids","All bids"]],
+  jobs:[["activejobs","Active"],["Paid","Paid"],["alljobs","All jobs"]]};
+const TABS=[["home","Home","home"],["bids","Bids","bids"],["jobs","Active jobs","active-jobs"],["competitors","Competitors","competitors"],["crew","Crew schedule","crew"],["model","Bid model","bid-model"]];
+function ymd(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+function tomorrow(){const d=new Date();d.setDate(d.getDate()+1);return ymd(d);}
+let db=null,projects=[],crew=[],sched={},settings={},loaded=false,tab="home",filterBy={bids:"open",jobs:"activejobs"},openId=null,editingId=null,confirmDel=null,confirmCrew=null,crewDay=tomorrow();
+const $=id=>document.getElementById(id);
+function h(tag,attrs,...kids){const e=document.createElement(tag);
+  for(const k in (attrs||{})){const v=attrs[k];if(v==null||v===false)continue;
+    if(k==="class")e.className=v;else if(k.startsWith("on"))e.addEventListener(k.slice(2),v);else e.setAttribute(k,v===true?"":v);}
+  for(const k of kids.flat()){if(k==null||k===false)continue;e.append(k.nodeType?k:document.createTextNode(String(k)));}
+  return e;}
+const usd=new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:0});
+const usdShort=new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",notation:"compact",maximumFractionDigits:1});
+function parseDay(s){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||"");return m?new Date(+m[1],+m[2]-1,+m[3]):null;}
+function daysUntil(s){const d=parseDay(s);if(!d)return null;const t=new Date();t.setHours(0,0,0,0);return Math.round((d-t)/864e5);}
+function niceDay(s){const d=parseDay(s);return d?d.toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"}):"No due date";}
+function cleanName(s){return String(s||"").replace(/["*:<>?\/\\|#%]/g," ").replace(/\s+/g," ").trim();}
+function folderPath(p){const yr="20"+String(p.number||"").slice(0,2);
+  return "Bids / "+yr+" / "+cleanName((p.number||"")+" "+(p.name||"")+(p.client?" - "+p.client:""));}
+function nextNumber(){const yy=String(new Date().getFullYear()).slice(2);let max=0;
+  for(const p of projects){const m=/^(\d{2})-(\d+)$/.exec(p.number||"");if(m&&m[1]===yy)max=Math.max(max,+m[2]);}
+  return yy+"-"+String(max+1).padStart(3,"0");}
+function setStatus(t){$("status").textContent=t;}
+function jobStatus(p){return JOBS.includes(p.jobStatus)?p.jobStatus:"Scheduled";}
+function contract(p){return +p.ourBid||+p.value||0;}
+function match(p,k){const won=p.stage==="Won";
+  if(k==="open")return OPEN.includes(p.stage);
+  if(k==="closed")return p.stage==="Lost"||p.stage==="Passed";
+  if(k==="allbids")return !won;
+  if(k==="activejobs")return won&&jobStatus(p)!=="Paid";
+  if(k==="Paid")return won&&jobStatus(p)==="Paid";
+  return won;}
+
+function duePill(p){if(!OPEN.includes(p.stage))return null;const n=daysUntil(p.due);if(n==null)return h("span",{class:"pill"},"No due date");
+  if(n<0)return h("span",{class:"pill bad"},"Overdue "+(-n)+(n===-1?" day":" days"));
+  if(n===0)return h("span",{class:"pill bad"},"Due today");
+  if(n<=3)return h("span",{class:"pill warn"},"Due in "+n+(n===1?" day":" days"));
+  return h("span",{class:"pill"},"Due "+parseDay(p.due).toLocaleDateString("en-US",{month:"short",day:"numeric"}));}
+
+function tile(cls,lab,num,val){const txt=typeof num==="string"&&num.length>6;
+  return h("div",{class:"tile "+cls},h("div",{class:"lab"},lab),h("div",{class:"num"+(txt?" txt":"")},num),h("div",{class:"val"},val));}
+function total(rows,f){return usdShort.format(rows.reduce((a,p)=>a+(f(p)||0),0));}
+function pl(n,a,b){return n+" "+(n===1?a:b);}
+function kpis(k,day){const won=projects.filter(p=>p.stage==="Won"),open=projects.filter(p=>match(p,"open"));
+  if(k==="bids"){const cls={Invited:"c-muted",Estimating:"c-warn",Submitted:"c-accent"};
+    const out=OPEN.map(s=>{const r=projects.filter(p=>p.stage===s);return [cls[s],s,r.length,total(r,p=>+p.value)];});
+    const due=open.filter(p=>{const n=daysUntil(p.due);return n!=null&&n<=7;}),lost=projects.filter(p=>p.stage==="Lost").length,dec=won.length+lost;
+    out.push(["c-bad","Due in 7 days",due.length,total(due,p=>+p.value)],
+      ["c-accent","Open pipeline",total(open,p=>+p.value),pl(open.length,"open bid","open bids")],
+      ["c-good","Win rate",dec?Math.round(won.length/dec*100)+"%":"—",dec?won.length+" won of "+dec+" decided":"No decided bids yet"]);
+    return out;}
+  if(k==="jobs"){const cls={Scheduled:"c-muted","In progress":"c-warn",Complete:"c-accent",Paid:"c-good"};
+    const out=JOBS.map(s=>{const r=won.filter(p=>jobStatus(p)===s);return [cls[s],s==="Complete"?"Complete, not paid":s,r.length,total(r,contract)];});
+    const act=won.filter(p=>jobStatus(p)!=="Paid");
+    out.push(["c-accent","Under contract",total(act,contract),pl(act.length,"active job","active jobs")],
+      ["c-muted","Average job size",won.length?usdShort.format(won.reduce((a,p)=>a+contract(p),0)/won.length):"—",pl(won.length,"won job","won jobs")]);
+    return out;}
+  if(k==="competitors"){const st=compStats(),n=st.reduce((a,s)=>a+s.n,0);
+    const judged=projects.filter(p=>+p.ourBid>0&&Array.isArray(p.results)&&p.results.some(r=>+(r&&r.a)>0));
+    const low=judged.filter(p=>p.results.every(r=>!(+(r&&r.a)>0)||+r.a>=+p.ourBid)).length;
+    return [["c-muted","Companies tracked",st.length,pl(n,"bid","bids")+" recorded"],
+      ["c-accent","Jobs with results",judged.length,"our bid and theirs"],
+      ["c-good","We were low",judged.length?low+" of "+judged.length:"—",judged.length?Math.round(low/judged.length*100)+"% of those jobs":"No results yet"],
+      ["c-warn","Most seen",st.length?st[0].name:"—",st.length?pl(st[0].n,"bid","bids")+" against us":"No competitors yet"]];}
+  if(k==="crew"){const d=day||tomorrow(),asg=sched[d]||{},act=projects.filter(p=>match(p,"activejobs"));
+    const placed=crew.filter(c=>asg[c.id]&&asg[c.id]!=="off").length,off=crew.filter(c=>asg[c.id]==="off").length;
+    const staffed=act.filter(p=>crew.some(c=>asg[c.id]===p.id)).length,dd=parseDay(d);
+    const when=d===tomorrow()?"for tomorrow":dd?"for "+dd.toLocaleDateString("en-US",{month:"short",day:"numeric"}):"";
+    return [["c-muted","Crew",crew.length,"on the list"],["c-good","Placed",placed,when],
+      ["c-bad","Not placed",crew.length-placed-off,off+" off"],["c-accent","Jobs staffed",staffed+" of "+act.length,"active jobs"]];}
+  const have=open.filter(p=>+p.ourBid>0),link=typeof settings.modelUrl==="string"&&settings.modelUrl.startsWith("https://");
+  return [["c-muted","Open bids",open.length,total(open,p=>+p.value)+" rough size"],
+    ["c-bad","Need our number",open.length-have.length,"no bid entered"],
+    ["c-good","Number entered",have.length,total(have,p=>+p.ourBid)+" in bids"],
+    ["c-accent","Model link",link?"Saved":"Not set",link?"Opens from this tab":"Paste it on this tab"]];}
+function tileGrid(k,day){return h("section",{class:"tiles"},kpis(k,day).map(t=>tile(t[0],t[1],t[2],t[3])));}
+function renderTiles(){$("tiles").replaceChildren(...kpis(tab).map(t=>tile(t[0],t[1],t[2],t[3])));}
+
+function renderTabs(){const box=$("tabs");box.replaceChildren();
+  const n={bids:projects.filter(p=>match(p,"open")).length,jobs:projects.filter(p=>match(p,"activejobs")).length};
+  for(const [k,label] of TABS)box.append(h("button",{type:"button","aria-current":tab===k?"page":null,onclick:()=>setTab(k)},label+(k in n?" ("+n[k]+")":"")));}
+function setTab(t){tab=t;openId=null;confirmDel=null;setStatus(loaded?"":$("status").textContent);
+  try{location.hash=TABS.find(x=>x[0]===t)[2];}catch(e){}render();}
+
+function renderFilters(){const box=$("filters");box.replaceChildren();
+  for(const [k,label] of FILTERS[tab]){const n=projects.filter(p=>match(p,k)).length;
+    box.append(h("button",{class:"chipbtn",type:"button","aria-pressed":String(filterBy[tab]===k),onclick:()=>{filterBy[tab]=k;render();}},label+" ("+n+")"));}}
+
+function renderList(){const box=$("list");box.replaceChildren();if(!loaded)return;
+  const rows=projects.filter(p=>match(p,filterBy[tab])).sort((a,b)=>{
+    if(tab==="jobs"){const d=JOBS.indexOf(jobStatus(a))-JOBS.indexOf(jobStatus(b));return d||(b.updatedAt||0)-(a.updatedAt||0);}
+    const ao=OPEN.includes(a.stage),bo=OPEN.includes(b.stage);if(ao!==bo)return ao?-1:1;
+    if(ao)return (a.due||"9999").localeCompare(b.due||"9999");return (b.updatedAt||0)-(a.updatedAt||0);});
+  if(!rows.length){const any=projects.some(p=>tab==="jobs"?p.stage==="Won":p.stage!=="Won");
+    box.append(h("div",{class:"empty"},any?"Nothing in this view.":tab==="jobs"?"No won jobs yet. When a bid is marked Won it shows up here.":"No bids yet. Press “Log a project” to add the first one."));return;}
+  for(const p of rows)box.append(jobCard(p));}
+
+function jobCard(p){const isOpen=openId===p.id,isJob=p.stage==="Won";
+  const st=isJob?jobStatus(p):(STAGES.includes(p.stage)?p.stage:"Invited");
+  const amount=isJob?contract(p):+p.value;
+  const card=h("article",{class:"job "+(isJob?"j-"+st.replace(" ","-"):"s-"+st)},
+    h("button",{class:"row",type:"button","aria-expanded":String(isOpen),onclick:()=>{openId=isOpen?null:p.id;confirmDel=null;renderList();}},
+      h("span",{class:"no"},p.number||"—"),
+      h("span",null,h("div",{class:"nm"},p.name||"Untitled project"),h("div",{class:"cl"},[p.client,p.location].filter(Boolean).join(" · ")||"No client entered")),
+      h("span",{class:"money"},amount?usd.format(amount):""),
+      h("span",{class:"meta"},duePill(p),h("span",{class:"pill"+(st==="Paid"?" good":"")},st))));
+  if(isOpen)card.append(details(p));return card;}
+
+function pct(a,our){const d=(a-our)/our*100;return (d>=0?"+":"")+d.toFixed(1)+"%";}
+function resultsBlock(p){
+  const res=Array.isArray(p.results)?p.results.map((r,i)=>({c:String((r&&r.c)||""),a:+(r&&r.a)||0,i})):[];
+  const plain=res.map(r=>({c:r.c,a:r.a})),our=+p.ourBid||0;
+  const all=res.filter(r=>r.a>0).concat(our?[{c:"Us",a:our,us:true}]:[]).sort((x,y)=>x.a-y.a);
+  const names=[...new Set(projects.flatMap(q=>Array.isArray(q.results)?q.results.map(r=>String((r&&r.c)||"").trim()):[]).filter(Boolean))].sort();
+  const ourIn=h("input",{id:"our-"+p.id,type:"number",min:"0",step:"100",inputmode:"numeric",placeholder:"Our bid, in dollars","aria-label":"Our bid, in dollars"});
+  ourIn.value=our||"";
+  const coIn=h("input",{id:"co-"+p.id,list:"dl-co",autocomplete:"off",placeholder:"Competitor name","aria-label":"Competitor name"});
+  const amIn=h("input",{id:"am-"+p.id,type:"number",min:"0",step:"100",inputmode:"numeric",placeholder:"Their bid, in dollars","aria-label":"Their bid, in dollars"});
+  const msg=h("span",{class:"err",role:"alert"});
+  return h("div",{class:"folder"},
+    h("h3",null,"Bid results"),
+    h("div",{class:"small"},"After the bids are opened, enter our number and every competitor number you can get. Spell each company the same way every time."),
+    h("div",{class:"inline"},ourIn,h("button",{class:"btn",type:"button",onclick:()=>{const v=parseFloat(ourIn.value);save(p.id,{ourBid:isFinite(v)&&v>0?v:null});}},"Save our bid")),
+    all.length?h("div",{class:"scroll"},h("table",{class:"res"},h("tbody",null,all.map((r,k)=>h("tr",{class:r.us?"us":""},
+      h("td",{class:"rk"},k===0?"Low":String(k+1)),h("td",null,r.c||"Unnamed"),h("td",{class:"amt"},usd.format(r.a)),
+      h("td",{class:"amt small"},r.us||!our?"":pct(r.a,our)),
+      h("td",{class:"amt"},r.us?null:h("button",{class:"btn x",type:"button","aria-label":"Remove "+(r.c||"this bid"),onclick:()=>save(p.id,{results:plain.filter((_,j)=>j!==r.i)})},"×"))))))):null,
+    all.length&&our?h("div",{class:"small"},"The percent is how far each bid is above or below ours."):null,
+    h("div",{class:"inline"},coIn,amIn,h("button",{class:"btn",type:"button",onclick:()=>{const c=coIn.value.trim(),a=parseFloat(amIn.value);
+      if(!c||!(a>0)){msg.textContent="Enter the company name and their bid amount.";return;}
+      save(p.id,{results:plain.concat([{c,a}])});}},"Add competitor bid")),
+    msg,
+    h("datalist",{id:"dl-co"},names.map(n=>h("option",{value:n}))));}
+
+async function changeStage(p,s){const patch={stage:s};if(s==="Won")patch.jobStatus=jobStatus(p);
+  await save(p.id,patch);
+  if(s==="Won"&&p.stage!=="Won")setStatus((p.number||"The project")+" is won. Find it under the Active jobs tab.");
+  else if(p.stage==="Won"&&s!=="Won")setStatus((p.number||"The project")+" moved back to the Bids tab.");}
+
+function details(p){const isJob=p.stage==="Won";
+  const stageSel=h("select",{id:"stage-"+p.id,onchange:e=>changeStage(p,e.target.value)},STAGES.map(s=>h("option",{selected:s===p.stage},s)));
+  const jobSel=isJob?h("select",{id:"job-"+p.id,onchange:e=>save(p.id,{jobStatus:e.target.value})},JOBS.map(s=>h("option",{selected:s===jobStatus(p)},s))):null;
+  const rowLabel="flex-direction:row;align-items:center;gap:8px";
+  const path=folderPath(p);
+  const hasLink=typeof p.folderUrl==="string"&&p.folderUrl.startsWith("https://");
+  const linkInput=h("input",{id:"url-"+p.id,type:"url",placeholder:"Paste the folder link here once it exists","aria-label":"Folder link"});
+  const copyBtn=h("button",{class:"btn",type:"button",onclick:async()=>{try{await navigator.clipboard.writeText(path.split(" / ").pop());copyBtn.textContent="Copied";}catch(e){copyBtn.textContent="Copy failed, select the text";}}},"Copy folder name");
+  return h("div",{class:"more"},
+    h("dl",{class:"facts"},
+      h("div",null,h("dt",null,"Bid due"),h("dd",null,niceDay(p.due))),
+      h("div",null,h("dt",null,"Type of work"),h("dd",null,p.type||"Not set")),
+      h("div",null,h("dt",null,"Rough job size"),h("dd",null,p.value?usd.format(+p.value):"Not set")),
+      h("div",null,h("dt",null,"Our bid"),h("dd",null,p.ourBid?usd.format(+p.ourBid):"Not entered")),
+      h("div",null,h("dt",null,"Logged"),h("dd",null,p.createdAt?new Date(p.createdAt).toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"}):"Unknown"))),
+    p.notes?h("div",null,h("div",{class:"small"},"Notes"),h("div",{style:"white-space:pre-wrap;overflow-wrap:anywhere"},p.notes)):null,
+    h("div",{class:"inline"},
+      isJob?[h("label",{for:"job-"+p.id,style:rowLabel},"Job status"),jobSel]:null,
+      h("label",{for:"stage-"+p.id,style:rowLabel},isJob?"Bid outcome":"Move to"),stageSel),
+    resultsBlock(p),
+    h("div",{class:"folder"},
+      h("h3",null,"Bid folder"),
+      h("div",{class:"path"},path),
+      h("div",{class:"small"},"Inside it: "+SUBFOLDERS.join(", ")),
+      hasLink
+        ?h("div",{class:"inline"},h("a",{href:p.folderUrl,target:"_blank",rel:"noopener"},"Open the folder"),h("button",{class:"btn",type:"button",onclick:()=>save(p.id,{folderUrl:""})},"Remove link"))
+        :h("div",null,h("div",{class:"small"},"Folder link not added yet."),
+           h("div",{class:"inline"},linkInput,h("button",{class:"btn",type:"button",onclick:()=>{const v=linkInput.value.trim();if(!v.startsWith("https://")){linkInput.value="";linkInput.placeholder="The link must start with https://";return;}save(p.id,{folderUrl:v});}},"Save link"))),
+      h("div",{class:"inline"},copyBtn)),
+    h("div",{class:"inline"},
+      h("button",{class:"btn",type:"button",onclick:()=>openForm(p)},"Edit details"),
+      confirmDel===p.id
+        ?h("button",{class:"btn danger",type:"button",onclick:()=>remove(p.id)},"Yes, delete this project")
+        :h("button",{class:"btn danger",type:"button",onclick:()=>{confirmDel=p.id;renderList();}},"Delete")));}
+
+function fact(k,v){return h("div",null,h("dt",null,k),h("dd",null,v));}
+function gapText(g){return Math.abs(g).toFixed(1)+"% "+(g<0?"under us":"over us");}
+const ROW="flex-direction:row;align-items:center;gap:8px";
+async function copyTo(btn,text){try{await navigator.clipboard.writeText(text);btn.textContent="Copied";}catch(e){btn.textContent="Copy failed, select the text";}}
+
+function compStats(){const m=new Map();
+  for(const p of projects){const res=Array.isArray(p.results)?p.results:[],our=+p.ourBid||0;
+    const amts=res.map(r=>+(r&&r.a)||0).filter(a=>a>0),low=Math.min(...amts,our||Infinity);
+    for(const r of res){const c=String((r&&r.c)||"").trim(),a=+(r&&r.a)||0;if(!c||!(a>0))continue;
+      const k=c.toLowerCase(),s=m.get(k)||{name:c,n:0,low:0,gaps:[],jobs:[]};
+      s.n++;if(a===low)s.low++;if(our)s.gaps.push((a-our)/our*100);s.jobs.push({p,a});m.set(k,s);}}
+  return [...m.values()].sort((a,b)=>b.n-a.n);}
+
+function renderHome(){const box=$("v-home");box.replaceChildren();
+  const secs=[["bids","Bids","Every job we are asked to bid, tracked to won or lost."],
+    ["jobs","Active jobs","Won work, from scheduled to paid."],
+    ["competitors","Competitors","How each competitor has bid against us."],
+    ["crew","Crew schedule","Who works where tomorrow."],
+    ["model","Bid model","The Excel bid model and the numbers it gives."]];
+  for(const [k,t,desc] of secs)box.append(h("section",{class:"hgroup"},
+    h("button",{class:"hhead",type:"button",onclick:()=>setTab(k)},h("span",{class:"ct"},t),h("span",{class:"go"},"Open ›")),
+    h("div",{class:"cd"},desc),loaded?tileGrid(k):h("div",{class:"small"},"Loading…")));}
+
+function renderCompetitors(){const box=$("v-competitors");box.replaceChildren();const st=compStats();
+  box.append(h("h2",null,"Competitors"),h("p",{class:"small"},"Built from the bid results entered on each project. Treat a company's numbers as a record until it has about 20 bids. After that the pattern is worth trusting."),tileGrid("competitors"));
+  if(!st.length){box.append(h("div",{class:"empty"},"No competitor bids recorded yet. Open a project under Bids and add them under Bid results."));return;}
+  for(const s of st){const avg=s.gaps.length?s.gaps.reduce((a,b)=>a+b,0)/s.gaps.length:null;
+    box.append(h("article",{class:"job"},h("div",{class:"more",style:"border-top:0"},
+      h("div",{class:"inline"},h("span",{class:"nm"},s.name),h("span",{class:"pill"+(s.n<20?"":" good")},s.n<20?"Early record":"Enough history")),
+      h("dl",{class:"facts"},fact("Bids seen",s.n),fact("Times low bidder",s.low+" of "+s.n),
+        fact("Average gap to our bid",avg==null?"Needs our bid on those jobs":gapText(avg)),
+        fact("Range",s.gaps.length>1?gapText(Math.min(...s.gaps))+" to "+gapText(Math.max(...s.gaps)):"Not enough bids")),
+      h("div",{class:"small"},s.jobs.map(j=>(j.p.number||"")+" "+(j.p.name||"")+": "+usd.format(j.a)).join("; ")))));}}
+
+function dayLabel(day){const d=parseDay(day);if(!d)return "that day";
+  const s=d.toLocaleDateString("en-US",{weekday:"long",month:"short",day:"numeric"});return day===tomorrow()?"tomorrow, "+s:"on "+s;}
+function crewMsg(c,asg,day){const v=asg[c.id];if(!v)return null;
+  if(v==="off")return c.name+": you are off "+dayLabel(day)+".";
+  const p=projects.find(q=>q.id===v);if(!p)return null;
+  return c.name+": "+dayLabel(day)+", you are at "+(p.name||"the job")+(p.location?" in "+p.location:"")+".";}
+async function assign(id,v){const cur=Object.assign({},sched[crewDay]||{});if(v)cur[id]=v;else delete cur[id];
+  try{await db.doc("schedule/"+crewDay).set({assign:cur,updatedAt:Date.now()});}catch(e){setStatus("That change was not saved. Try again.");}}
+async function addCrew(name){name=String(name||"").trim();if(!name)return;const id="c"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  try{await db.doc("crew/"+id).set({name,createdAt:Date.now()});}catch(e){setStatus("That person was not saved. Try again.");}}
+async function removeCrew(id){try{await db.doc("crew/"+id).delete();confirmCrew=null;}catch(e){setStatus("That person was not removed. Try again.");}}
+
+function renderCrew(){const box=$("v-crew");box.replaceChildren();const asg=sched[crewDay]||{},jobs=projects.filter(p=>match(p,"activejobs"));
+  const dayIn=h("input",{id:"crew-day",type:"date",style:"width:auto",onchange:e=>{if(e.target.value){crewDay=e.target.value;renderCrew();}}});dayIn.value=crewDay;
+  const nameIn=h("input",{id:"crew-name",autocomplete:"off",placeholder:"Name of crew member","aria-label":"Name of crew member"});
+  box.append(h("h2",null,"Crew schedule"),
+    h("p",{class:"small"},"Pick the day, place each person on a job, then copy the messages. This page cannot send texts, so paste them into your phone for now."),
+    h("div",{class:"inline"},h("label",{for:"crew-day",style:ROW},"Day"),dayIn),tileGrid("crew",crewDay));
+  if(loaded&&!jobs.length)box.append(h("div",{class:"small"},"No active jobs yet. A job shows up here once its bid is marked Won."));
+  const list=h("div",{class:"crewlist"});
+  for(const c of crew){const cur=asg[c.id]||"";
+    const sel=h("select",{id:"asg-"+c.id,"aria-label":"Job for "+c.name,onchange:e=>assign(c.id,e.target.value)},
+      h("option",{value:"",selected:!cur},"Not placed"),h("option",{value:"off",selected:cur==="off"},"Off"),
+      jobs.map(p=>h("option",{value:p.id,selected:cur===p.id},(p.number||"")+" "+(p.name||""))));
+    list.append(h("div",{class:"crewrow"},h("span",{class:"nm"},c.name),sel,
+      confirmCrew===c.id?h("button",{class:"btn danger",type:"button",onclick:()=>removeCrew(c.id)},"Yes, remove")
+        :h("button",{class:"btn x",type:"button","aria-label":"Remove "+c.name,onclick:()=>{confirmCrew=c.id;renderCrew();}},"×")));}
+  if(!crew.length)list.append(h("div",{class:"empty"},"No crew added yet. Add the first person below."));
+  box.append(list,h("div",{class:"inline"},nameIn,h("button",{class:"btn",type:"button",onclick:()=>addCrew(nameIn.value)},"Add person")));
+  const msgs=crew.map(c=>crewMsg(c,asg,crewDay)).filter(Boolean);
+  const copyAll=h("button",{class:"btn primary",type:"button",disabled:!msgs.length,onclick:()=>copyTo(copyAll,msgs.join("\n"))},"Copy all messages");
+  box.append(h("div",{class:"folder"},h("h3",null,"Messages"),
+    msgs.length?msgs.map(m=>h("div",{class:"msg"},m)):h("div",{class:"small"},"Place at least one person to see the messages."),
+    h("div",{class:"inline"},copyAll)));}
+
+async function saveSetting(patch){try{await db.doc("settings/main").set(Object.assign({},settings,patch,{updatedAt:Date.now()}));}
+  catch(e){setStatus("That change was not saved. Try again.");}}
+function renderModel(){const box=$("v-model");box.replaceChildren();
+  const url=typeof settings.modelUrl==="string"&&settings.modelUrl.startsWith("https://")?settings.modelUrl:"";
+  const urlIn=h("input",{id:"model-url",type:"url",placeholder:"Paste the link to the Excel bid model","aria-label":"Link to the bid model"});
+  box.append(h("h2",null,"Bid model"),
+    h("p",{class:"small"},"The Excel bid model works out the number. Enter that number here and it carries to the project, the bid results and the competitor record."),
+    tileGrid("model"),
+    h("div",{class:"folder"},h("h3",null,"Master bid model"),
+      url?h("div",{class:"inline"},h("a",{href:url,target:"_blank",rel:"noopener"},"Open the bid model"),h("button",{class:"btn",type:"button",onclick:()=>saveSetting({modelUrl:""})},"Remove link"))
+        :[h("div",{class:"small"},"No link saved yet. Once the model is in the company OneDrive, paste its link here."),
+          h("div",{class:"inline"},urlIn,h("button",{class:"btn",type:"button",onclick:()=>{const v=urlIn.value.trim();if(!v.startsWith("https://")){urlIn.value="";urlIn.placeholder="The link must start with https://";return;}saveSetting({modelUrl:v});}},"Save link"))]));
+  const open=projects.filter(p=>match(p,"open")).sort((a,b)=>(a.due||"9999").localeCompare(b.due||"9999"));
+  box.append(h("h3",{class:"sec"},"Open bids"));
+  if(!open.length){box.append(h("div",{class:"empty"},"No open bids right now."));return;}
+  for(const p of open){const inp=h("input",{id:"mb-"+p.id,type:"number",min:"0",step:"100",inputmode:"numeric",placeholder:"Our bid, in dollars","aria-label":"Our bid for "+(p.name||"this project")});
+    inp.value=+p.ourBid||"";
+    box.append(h("div",{class:"mrow"},h("span",{class:"no"},p.number||"—"),
+      h("span",{class:"mname"},h("div",{class:"nm"},p.name||"Untitled project"),h("div",{class:"cl"},niceDay(p.due)+(+p.ourBid>0?"":" · needs our number"))),
+      inp,h("button",{class:"btn",type:"button",onclick:()=>{const v=parseFloat(inp.value);save(p.id,{ourBid:isFinite(v)&&v>0?v:null});}},"Save")));}}
+
+function render(){renderTabs();const L=tab==="bids"||tab==="jobs";
+  $("tiles").hidden=!L;$("filters").hidden=!L;$("list").hidden=!L;
+  for(const v of ["home","competitors","crew","model"])$("v-"+v).hidden=tab!==v;
+  if(L){renderTiles();renderFilters();renderList();}
+  else if(tab==="home")renderHome();else if(tab==="competitors")renderCompetitors();else if(tab==="crew")renderCrew();else renderModel();}
+
+function openForm(p){editingId=p?p.id:null;$("formTitle").textContent=p?"Edit "+(p.number||"project"):"Log a project";
+  $("f-name").value=p?p.name||"":"";$("f-client").value=p?p.client||"":"";$("f-location").value=p?p.location||"":"";
+  $("f-type").value=p&&p.type?p.type:"Self-performed";$("f-stage").value=p&&p.stage?p.stage:"Invited";
+  $("f-due").value=p?p.due||"":"";$("f-value").value=p&&p.value?p.value:"";$("f-notes").value=p?p.notes||"":"";
+  $("formErr").textContent="";$("formPanel").hidden=false;$("formPanel").scrollIntoView({block:"start"});$("f-name").focus();}
+function closeForm(){$("formPanel").hidden=true;editingId=null;}
+
+async function save(id,patch){try{await db.doc("projects/"+id).update(Object.assign({},patch,{updatedAt:Date.now()}));}
+  catch(e){setStatus("That change was not saved. Try again.");}}
+async function remove(id){try{await db.doc("projects/"+id).delete();openId=null;confirmDel=null;}
+  catch(e){setStatus("The project was not deleted. Try again.");}}
+
+$("form").addEventListener("submit",async e=>{e.preventDefault();
+  const name=$("f-name").value.trim();if(!name){$("formErr").textContent="Give the project a name first.";$("f-name").focus();return;}
+  const v=parseFloat($("f-value").value);
+  const fields={name,client:$("f-client").value.trim(),location:$("f-location").value.trim(),type:$("f-type").value,
+    stage:$("f-stage").value,due:$("f-due").value||"",value:isFinite(v)&&v>0?v:null,notes:$("f-notes").value.trim(),updatedAt:Date.now()};
+  $("saveBtn").disabled=true;
+  try{
+    if(editingId){await db.doc("projects/"+editingId).update(fields);openId=editingId;}
+    else{const id="p"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+      await db.doc("projects/"+id).set(Object.assign(fields,{number:nextNumber(),folderUrl:"",ourBid:null,results:[],createdAt:Date.now()}));
+      openId=id;}
+    const keep=openId;closeForm();
+    const t=fields.stage==="Won"?"jobs":"bids";
+    if(!match(fields,filterBy[t]))filterBy[t]=t==="jobs"?"alljobs":"allbids";
+    if(t!==tab)setTab(t);openId=keep;render();
+  }catch(err){$("formErr").textContent="Not saved. Press Save again.";}
+  $("saveBtn").disabled=false;});
+$("cancelBtn").addEventListener("click",closeForm);
+$("resetBtn").addEventListener("click",()=>window.resetDemo());
+$("newBtn").addEventListener("click",()=>openForm(null));
+function readHash(){const f=TABS.find(x=>"#"+x[2]===location.hash),t=f?f[0]:"home";if(t!==tab){tab=t;openId=null;}}
+window.addEventListener("hashchange",()=>{readHash();render();});
+for(const s of STAGES)$("f-stage").append(h("option",null,s));
+readHash();render();
+
+(async()=>{
+  const timer=setTimeout(()=>{if(!loaded)setStatus("Saved projects are taking a long time to load. Reload the page.");},10000);
+  try{db=(window.claude&&claude.use)?await claude.use("db"):null;}catch(e){db=null;}
+  if(!db){clearTimeout(timer);setStatus("Saved projects are not available. Reload the page.");return;}
+  db.collection("projects").onSnapshot(snap=>{clearTimeout(timer);
+    projects=snap.docs.map(d=>Object.assign({},d.data(),{id:d.id}));
+    if(!loaded){loaded=true;setStatus("");$("newBtn").disabled=false;}
+    render();
+  },()=>{clearTimeout(timer);setStatus("Saved projects could not be loaded. Reload the page.");});
+  db.collection("crew").onSnapshot(snap=>{crew=snap.docs.map(d=>Object.assign({},d.data(),{id:d.id})).filter(c=>c.name).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));render();},()=>{});
+  db.collection("schedule").onSnapshot(snap=>{sched={};for(const d of snap.docs)sched[d.id]=Object.assign({},(d.data()||{}).assign);render();},()=>{});
+  db.collection("settings").onSnapshot(snap=>{settings={};for(const d of snap.docs)if(d.id==="main")settings=Object.assign({},d.data());render();},()=>{});
+})();
+</script>
+</body>
+</html>
